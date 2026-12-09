@@ -1,5 +1,10 @@
 .DEFAULT_GOAL := help
 
+# run_pytest and run_pytest_with_role pipe pytest into tee, and a pipeline's exit status is that of its last
+# command, tee's. They set pipefail so a failing pytest run fails the target, which needs bash: /bin/sh is dash on
+# Ubuntu. Not via .SHELLFLAGS: GNU make reads it from 3.82 on, and macOS ships 3.81.
+SHELL := /bin/bash
+
 define PRINT_HELP_PYSCRIPT
 import re, sys
 
@@ -19,8 +24,9 @@ STRESS_TEST ?= test_stress_production_incident
 
 # Function to run pytest without role (for CI/CD environment)
 # Args: $(1) = test filter pattern, $(2) = test path, $(3) = force keep-after flag
+# The target fails with pytest's exit status, not tee's.
 define run_pytest
-	pytest -xvvs \
+	set -o pipefail; pytest -xvvs \
 		$(if $(or $(KEEP_AFTER),$(3)),--keep-after,) \
 		-k "$(1)" \
 		$(2) 2>&1 | tee pytest-`date +%Y%m%d-%H%M%S`-output.log
@@ -28,8 +34,9 @@ endef
 
 # Function to run pytest with role (for local development)
 # Args: $(1) = test filter pattern, $(2) = test path, $(3) = force keep-after flag
+# The target fails with pytest's exit status, not tee's.
 define run_pytest_with_role
-	pytest -xvvs \
+	set -o pipefail; pytest -xvvs \
 		--aws-region $(TEST_REGION) \
 		--test-role-arn $(TEST_ROLE) \
 		$(if $(or $(KEEP_AFTER),$(3)),--keep-after,) \
