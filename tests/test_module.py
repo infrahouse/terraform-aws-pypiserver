@@ -247,9 +247,9 @@ def _validate_pypi_functionality(tf_output: dict):
         raise
 
 
-@pytest.mark.parametrize(
-    "aws_provider_version", ["~> 5.11", "~> 6.0"], ids=["aws-5", "aws-6"]
-)
+# Not AWS provider 5: the module's dependencies need 6 (infrahouse/ecs/aws 8.3.1 requires "~> 6.0"), so with
+# "~> 5.11" terraform init finds no provider version that satisfies every constraint.
+@pytest.mark.parametrize("aws_provider_version", ["~> 6.0"], ids=["aws-6"])
 def test_module(
     service_network,
     test_role_arn,
@@ -259,6 +259,7 @@ def test_module(
     aws_provider_version,
     boto3_session,
     cleanup_ecs_task_definitions,
+    container_insights_log_group,
 ):
     terraform_root_dir = "test_data"
 
