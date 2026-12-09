@@ -11,6 +11,44 @@ LOG = logging.getLogger(__name__)
 setup_logging(LOG, debug=True, debug_botocore=False)
 setup_logging(LOG_PT_IH, debug=True, debug_botocore=False)
 
+# infrahouse/ecs/aws names the Container Insights log group after the service: test_module deploys the module's
+# default service name, pypiserver.
+CONTAINER_INSIGHTS_LOG_GROUP = "/aws/ecs/containerinsights/pypiserver/performance"
+
+
+@pytest.fixture
+def container_insights_log_group(boto3_session, aws_region, keep_after):
+    """
+    Delete the Container Insights log group an earlier run left behind: before the test, and after it.
+
+    infrahouse/ecs/aws (8.3.1) creates ``/aws/ecs/containerinsights/<service>/performance``, but its cluster
+    doesn't depend on the group, so ``terraform destroy`` can delete the group while the cluster still runs.
+    Container Insights then recreates it from the cluster's last performance events, outside Terraform's state, and
+    the next run's apply fails with ResourceAlreadyExistsException. The fix belongs in the ECS module; until then,
+    the test deletes the leftover group before the apply, and again after the destroy, unless it keeps resources.
+
+    :return: The log group's name
+    :rtype: str
+    """
+    logs = boto3_session.client("logs", region_name=aws_region)
+
+    def delete_leftover() -> None:
+        try:
+            logs.delete_log_group(logGroupName=CONTAINER_INSIGHTS_LOG_GROUP)
+            LOG.warning(
+                "Deleted %s, which an earlier run left behind (see container_insights_log_group)",
+                CONTAINER_INSIGHTS_LOG_GROUP,
+            )
+        except logs.exceptions.ResourceNotFoundException:
+            LOG.info("No %s left behind", CONTAINER_INSIGHTS_LOG_GROUP)
+
+    delete_leftover()
+    yield CONTAINER_INSIGHTS_LOG_GROUP
+    if keep_after:
+        LOG.info("Keeping %s: --keep-after", CONTAINER_INSIGHTS_LOG_GROUP)
+    else:
+        delete_leftover()
+
 
 @pytest.fixture(scope="session")
 def test_packages():

@@ -259,6 +259,7 @@ def test_module(
     aws_provider_version,
     boto3_session,
     cleanup_ecs_task_definitions,
+    container_insights_log_group,
 ):
     terraform_root_dir = "test_data"
 
